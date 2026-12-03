@@ -100,11 +100,14 @@ else:
 !pip install -q -e {REPO}
 ```
 
-설치 후 **런타임 → 세션 다시 시작**을 한 번 해야 import됩니다.
+설치 후 **런타임 → 세션 다시 시작**을 한 번 해야 import됩니다. 코드를 고친 뒤에도 pull → 세션 다시 시작 순서로 반영합니다.
 
-코드를 고친 뒤에는 GitHub에 commit → 위 셀(pull) 실행 → 세션 다시 시작 순서로 반영합니다. 세션을 다시 시작하면 import도 다시 실행해야 합니다. Colab(Python 3.12+)에서는 `%autoreload`가 `imp` 모듈 오류로 동작하지 않으므로 쓰지 않습니다. `!python ...`으로 실행하는 스크립트는 매번 새 프로세스라 재시작 없이 최신 코드가 반영됩니다.
+학습 결과가 세션 종료와 함께 사라지지 않도록 Google Drive를 마운트하고, `runs_root`를 Drive 아래에 둡니다.
 
-> Colab에서 파일을 직접 고치면 다음 `git pull`이 거부될 수 있습니다. 수정은 GitHub 쪽에서만 하고 Colab은 pull만 하세요.
+```python
+from google.colab import drive
+drive.mount("/content/drive")
+```
 
 ## 빠른 시작
 
@@ -117,12 +120,13 @@ results = run_all(
     algos=["dqn", "a2c", "ppo"],
     seeds=[0, 1, 2, 3, 4],
     config_dir="/content/repos/evalrl/configs/cartpole",   # 로컬이면 "configs/cartpole"
-    runs_root="runs/cartpole",
+    runs_root="/content/drive/MyDrive/evalrl/runs/cartpole",   # 로컬이면 "runs/cartpole"
 )
 ```
 
 - 실행마다 `runs_root/{algo}_seed{n}/` 폴더가 생깁니다.
-- `final.pt`가 있는 run은 건너뛰고, 중간에 끊긴 run은 지우고 다시 학습합니다. Colab 세션이 끊겨도 같은 셀을 다시 실행하면 이어서 진행됩니다.
+- 같은 셀을 다시 실행하면 `final.pt`가 있는 run은 건너뛰고, 중간에 끊긴 run은 지운 뒤 처음부터 다시 학습합니다. (`latest.pt`에서 이어서 학습하지는 않습니다.)
+- 실패한 run은 에러만 출력하고 다음 run으로 넘어갑니다. 이 경우 알고리즘마다 끝난 seed 수가 달라질 수 있으며, `analyze`가 경고를 출력합니다.
 - 한 run만 돌릴 때는 `run_one(algo, seed, ...)`을 씁니다.
 
 ### 결과 비교 (analyze)
@@ -130,7 +134,7 @@ results = run_all(
 ```python
 from evalrl.analyze import analyze
 
-summary = analyze("runs/cartpole")
+summary = analyze("/content/drive/MyDrive/evalrl/runs/cartpole")   # run_all의 runs_root와 같은 경로
 ```
 
 끝난 run(`final.pt`가 있는 폴더)의 `eval.csv`를 모아 seed 축으로 **IQM과 95% bootstrap CI**를 계산합니다. 결과는 `runs_root/analysis/`에 저장됩니다.
@@ -198,7 +202,7 @@ dataclass 기본값 (configs.py) < configs/{env}/common.yaml < configs/{env}/{al
 
 - `common.yaml`: 모든 알고리즘에 공통으로 적용하는 비교 기준 (환경, 예산, `num_envs`, 네트워크, 평가)
 - `{algo}.yaml`: 알고리즘 고유 하이퍼파라미터만
-- 환경은 `config_dir`로 고릅니다 (`configs/cartpole`, `configs/lunarlander`). 기본값은 `configs/cartpole`.
+- 환경은 `config_dir`로 고릅니다 (`configs/cartpole`, `configs/lunarlander`). 기본값은 `configs/cartpole`이며, 현재 작업 디렉토리 기준 상대경로이므로 저장소 루트가 아닌 곳에서 실행할 때는 절대경로를 넘깁니다.
 - `overrides`: 실행마다 달라지는 값 (`seed`, `run_dir`) 또는 빠른 테스트용 값 (`total_timestep`)
 
 YAML에 없는 key를 넣으면 dataclass 생성 시 `TypeError`가 나서 오타가 바로 드러납니다.
